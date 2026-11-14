@@ -37,8 +37,8 @@ public class OpenApiConfig {
                         .license(new License()
                                 .name("Académico — UPC SI657 2026-10")))
                 .servers(List.of(
-                        new Server().url("http://localhost:8081").description("Local (perfil dev)"),
-                        new Server().url("https://api.talki.lat").description("Producción (Railway)")
+                        new Server().url("/").description("Servidor actual"),
+                        new Server().url("http://localhost:8081").description("Local (perfil dev)")
                 ));
     }
 }
