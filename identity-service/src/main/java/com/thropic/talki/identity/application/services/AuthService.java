@@ -82,11 +82,12 @@ public class AuthService {
         if (academicSegment == null || !VALID_SEGMENTS.contains(academicSegment)) {
             throw new InvalidAcademicSegmentException();
         }
-        if (userRepository.existsByEmail(email)) {
+        String normalizedEmail = UserEmails.normalize(email);
+        if (UserEmails.exists(userRepository, normalizedEmail)) {
             throw new DuplicateEmailException();
         }
         String hash = passwordEncoder.encode(rawPassword);
-        AppUser user = new AppUser(email, hash, username, academicSegment);
+        AppUser user = new AppUser(normalizedEmail, hash, username, academicSegment);
         AppUser saved = userRepository.save(user);
 
         // Saga por coreografía: notifica a los bounded contexts downstream
@@ -107,14 +108,15 @@ public class AuthService {
     public LoginResult login(String email, String rawPassword) {
         loginAttemptService.assertAllowed(email);
         // Mensaje idéntico en ambas ramas: no se revela si falló el email o la contraseña.
-        AppUser user = userRepository.findByEmail(email)
+        AppUser user = UserEmails.find(userRepository, email)
                 .orElseThrow(InvalidCredentialsException::new);
         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
             loginAttemptService.recordFailure(email);
             throw new InvalidCredentialsException();
         }
         loginAttemptService.reset(email);
-        String accessToken = jwtTokenProvider.generateToken(email, user.getId().toString());
+        // El subject es el correo guardado, no el que tecleó el usuario.
+        String accessToken = jwtTokenProvider.generateToken(user.getEmail(), user.getId().toString());
         String refreshToken = issueRefreshToken(user.getId());
         return new LoginResult(accessToken, refreshToken);
     }
@@ -196,7 +198,7 @@ public class AuthService {
     }
 
     public AppUser getByEmail(String email) {
-        return userRepository.findByEmail(email)
+        return UserEmails.find(userRepository, email)
                 .orElseThrow(InvalidCredentialsException::new);
     }
 
