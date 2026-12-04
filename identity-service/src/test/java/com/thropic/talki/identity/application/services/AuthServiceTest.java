@@ -89,6 +89,42 @@ class AuthServiceTest {
                         && e.getAcademicSegment().equals("ciclos_6_10")));
     }
 
+    /** Hallazgo VAL-01: la cuenta nueva se guarda con el correo en minúsculas. */
+    @Test
+    void register_withUppercaseEmail_shouldStoreItInLowercase() {
+        when(passwordEncoder.encode("password123")).thenReturn("hashed_password");
+        when(userRepository.save(any(AppUser.class))).thenReturn(sampleUser);
+
+        authService.register("  U20241C134@UPC.edu.pe ", "password123", "Isabel", "ciclos_6_10");
+
+        verify(userRepository).existsByEmail("u20241c134@upc.edu.pe");
+        verify(userRepository).save(argThat(u -> u.getEmail().equals("u20241c134@upc.edu.pe")));
+    }
+
+    /** Hallazgo VAL-01: el correo con otras mayúsculas entra y el token lleva el correo guardado. */
+    @Test
+    void login_withEmailInOtherCase_shouldFindUserIgnoringCase() {
+        when(userRepository.findByEmail("Manuel@UPC.edu.pe")).thenReturn(Optional.empty());
+        when(userRepository.findAllByEmailIgnoreCase("Manuel@UPC.edu.pe")).thenReturn(java.util.List.of(sampleUser));
+        when(passwordEncoder.matches("password123", "hashed_password")).thenReturn(true);
+        when(jwtTokenProvider.generateToken("manuel@upc.edu.pe", "1")).thenReturn("jwt-access-abc");
+
+        AuthService.LoginResult result = authService.login("Manuel@UPC.edu.pe", "password123");
+
+        assertThat(result.accessToken()).isEqualTo("jwt-access-abc");
+    }
+
+    /** Dos cuentas antiguas que solo difieren en mayúsculas: no se adivina cuál es. */
+    @Test
+    void login_whenTwoAccountsDifferOnlyInCase_shouldNotPickOne() {
+        AppUser other = new AppUser("MANUEL@upc.edu.pe", "otro_hash", "Otro", "ciclos_6_10");
+        when(userRepository.findByEmail("Manuel@upc.edu.pe")).thenReturn(Optional.empty());
+        when(userRepository.findAllByEmailIgnoreCase("Manuel@upc.edu.pe")).thenReturn(java.util.List.of(sampleUser, other));
+
+        assertThatThrownBy(() -> authService.login("Manuel@upc.edu.pe", "password123"))
+                .isInstanceOf(com.thropic.talki.identity.domain.exception.InvalidCredentialsException.class);
+    }
+
     @Test
     void register_whenEmailAlreadyExists_shouldThrowConflict409() {
         when(userRepository.existsByEmail("manuel@upc.edu.pe")).thenReturn(true);

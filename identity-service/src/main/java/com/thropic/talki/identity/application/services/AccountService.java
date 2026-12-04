@@ -89,7 +89,7 @@ public class AccountService {
     public void resendVerification(String email) {
         assertAllowed(resendLimiter, email);
         resendLimiter.recordFailure(email); // todo reenvío cuenta dentro de la ventana
-        AppUser user = userRepository.findByEmail(email)
+        AppUser user = UserEmails.find(userRepository, email)
                 .orElseThrow(InvalidCredentialsException::new);
         issueEmailVerification(user);
     }
@@ -102,7 +102,7 @@ public class AccountService {
     public void requestPasswordReset(String email) {
         assertAllowed(forgotLimiter, email);
         forgotLimiter.recordFailure(email); // toda solicitud cuenta dentro de la ventana
-        userRepository.findByEmail(email).ifPresent(user -> {
+        UserEmails.find(userRepository, email).ifPresent(user -> {
             passwordResetTokens.invalidateActiveByUserId(user.getId(), Instant.now());
             String raw = AuthService.generateOpaqueToken();
             passwordResetTokens.save(new PasswordResetToken(

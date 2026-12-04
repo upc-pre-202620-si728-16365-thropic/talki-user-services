@@ -261,4 +261,33 @@ class AuthFlowIntegrationTest {
     void refresh_whenTokenUnknown_shouldReturn401() throws Exception {
         assertThat(postRefresh("no-existe").getResponse().getStatus()).isEqualTo(401);
     }
+
+    /** Hallazgo de la validación VAL-01: el correo con otras mayúsculas debe entrar igual. */
+    @Test
+    void login_withEmailInOtherCase_shouldReturn200WithStoredEmail() throws Exception {
+        String body = "{\"email\":\"  Manuel@UPC.edu.pe \",\"password\":\"" + PASSWORD + "\"}";
+        MvcResult result = mockMvc.perform(post("/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andReturn();
+        String accessToken = objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("accessToken").asText();
+
+        mockMvc.perform(get("/v1/users/me")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(EMAIL));
+    }
+
+    @Test
+    void register_withSameEmailInOtherCase_shouldReturn409() throws Exception {
+        String body = "{\"email\":\"MANUEL@upc.edu.pe\",\"password\":\"Password123\","
+                + "\"username\":\"OtroManuel\",\"academicSegment\":\"ciclos_6_10\"}";
+
+        mockMvc.perform(post("/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isConflict());
+    }
 }
